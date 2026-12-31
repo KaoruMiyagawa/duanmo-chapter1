@@ -99,6 +99,25 @@ function loadScript(){
   document.head.appendChild(script);
  });
 }
+// Unity 6000.7 can still try to spatialize a missing channel on hit when
+// Web Audio is unavailable. Keep its native no-audio path, including load failures.
+function audioOptions(){
+ if(!window.AudioContext && window.webkitAudioContext)window.AudioContext=window.webkitAudioContext;
+ if(window.AudioContext)return {};
+ note.textContent=t('浏览器不支持音频，本次将静音游玩','Web Audio unavailable. Playing without sound.');
+ return {
+  instantiateWasm(imports,ready){
+   imports.env.JS_Sound_Init=()=>{};
+   imports.env.JS_Sound_Set3D=()=>{};
+   WebAssembly.instantiate(this.wasmBinary,imports).then(({instance,module})=>ready(instance,module))
+    .catch(reason=>{
+     console.error(reason);
+     error(t('游戏启动失败，请重新加载','Game could not start. Please reload.'));
+    });
+   return {};
+  }
+ };
+}
 start.onclick=async()=>{
  if(failed){location.reload();return}
  if(loading)return;
@@ -117,7 +136,7 @@ start.onclick=async()=>{
   await createUnityInstance(canvas,{
    dataUrl:'Build/8eab2c9d5a281ab8cb764ea045a28354.data.unityweb',frameworkUrl:'Build/c72c917dd6f2fa4079b9db4048c43b03.framework.js.unityweb',codeUrl:'Build/95dd3c5c915384b7cc98eed2cf14de7e.wasm.unityweb',
    streamingAssetsUrl:'StreamingAssets',companyName:'SeveredInk',productName:'Severed Ink Chapter One Web',productVersion:'1.0',
-   autoSyncPersistentDataPath:true,
+   autoSyncPersistentDataPath:true,...audioOptions(),
    devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5,1500/Math.max(innerWidth,innerHeight))
   },progress);
   live=true;cover.hidden=true;canvas.focus();
