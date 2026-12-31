@@ -24,7 +24,7 @@ p{margin:0}#chapter{display:flex;align-items:center;gap:.7em;color:#8e3020;font-
 #chapter:after,#chapter:before{content:"";width:2.5em;height:1px;background:#bba793}
 button{border:0;color:inherit;background:none;font:inherit;min-height:44px;cursor:pointer}
 button:focus-visible{outline:2px solid #8c2819;outline-offset:2px}
-#start{color:#fff6e7;background:#932915;min-width:clamp(158px,41vh,258px);font-size:clamp(17px,4vh,26px);letter-spacing:.09em;padding:.52em 1.5em;clip-path:polygon(2% 8%,7% 3%,94% 1%,100% 9%,97% 29%,99% 81%,96% 95%,6% 100%,0 91%,3% 70%,1% 25%)}
+#start,#resume{color:#fff6e7;background:#932915;min-width:clamp(158px,41vh,258px);font-size:clamp(17px,4vh,26px);letter-spacing:.09em;padding:.52em 1.5em;clip-path:polygon(2% 8%,7% 3%,94% 1%,100% 9%,97% 29%,99% 81%,96% 95%,6% 100%,0 91%,3% 70%,1% 25%)}
 #lang{position:absolute;top:3%;right:4%;border-bottom:1px solid #9c8062;color:#362b22;padding:0 .7em}
 small{display:block;text-align:center;max-width:90%;font:clamp(12px,2.7vh,16px)/1.45 system-ui,sans-serif;color:#51483e}
 #bar{height:44px;width:68%;text-align:center;font-size:15px}
@@ -48,6 +48,7 @@ progress{display:block;accent-color:#962918;width:100%;height:7px;margin:9px aut
 <button id="start" type="button">入画</button>
 <div id="bar" hidden><progress id="meter" max="1" value="0"></progress><span id="status" role="status"></span></div>
 <small id="note"></small>
+<button id="resume" type="button" hidden></button>
 </div>
 <button id="lang" type="button">English</button>
 </section>
@@ -68,6 +69,7 @@ function render(){
  lang.textContent=t('English','简体中文');
  el('chapter').textContent=t('第一章 · 内测版','Chapter 1 · Beta');
  el('turn').textContent=t('请将手机横过来','Turn your phone sideways');
+ el('resume').textContent=t('继续加载','Resume');
  start.textContent=failed?t('重试','Retry'):t('入画','Play');
  note.textContent=t('进度保存在此浏览器，请勿使用无痕浏览','Progress saves in this browser. Avoid private mode.');
 }
@@ -87,17 +89,153 @@ portrait.addEventListener('change',e=>{
  if(e.matches){canvas.blur();window.dispatchEvent(new Event('blur'))}
  else{canvas.focus();window.dispatchEvent(new Event('focus'))}
 });
+// Staging records the compressed sizes in the same order as the three URLs.
+// Local Unity review builds use the default progress callback.
+const buildBytes=[72615980,87355,12638897];
+const resume=el('resume'),waiting=new Set();
+let startingTimer=0;
+function startPhase(){
+ if(startingTimer || failed || live)return;
+ meter.value=1;
+ el('status').textContent=t('正在入画…','Starting…');
+ note.textContent=window.AudioContext?t('下载完成，正在准备游戏','Download complete. Preparing the game.'):
+  t('浏览器不支持音频，本次将静音游玩','Web Audio unavailable. Playing without sound.');
+ startingTimer=setTimeout(()=>{
+  if(live||failed)return;
+  resume.textContent=t('重新加载','Reload');
+  resume.hidden=false;
+  note.textContent=t('启动时间较长，可继续等待或重新加载','Still starting. You can wait or reload.');
+ },45000);
+}
 function error(message){
+ if(live||failed)return;
+ clearTimeout(startingTimer);
  loading=false;failed=true;
- el('bar').hidden=true;start.hidden=false;lang.hidden=true;
+ el('bar').hidden=true;start.hidden=false;lang.hidden=true;resume.hidden=true;
  render();note.textContent=message;
 }
 function loadScript(){
  return new Promise((resolve,reject)=>{
   const script=document.createElement('script');
-  script.onload=resolve;script.onerror=reject;script.src='Build/0f9ad5e72e5cc630688c8ab6c3fb642d.loader.js';
+  const timer=setTimeout(()=>{script.remove();reject(new Error('Loader timed out'))},18000);
+  script.onload=()=>{clearTimeout(timer);resolve()};
+  script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('Loader unavailable'))};
+  script.src='Build/0f9ad5e72e5cc630688c8ab6c3fb642d.loader.js';
   document.head.appendChild(script);
  });
+}
+function continueDownloads(){
+ for(const next of waiting)next();
+ waiting.clear();
+ resume.hidden=true;
+}
+resume.onclick=()=>waiting.size?continueDownloads():location.reload();
+window.addEventListener('online',()=>{if(waiting.size)continueDownloads()});
+
+// Unity normally waits for every first byte before reporting progress. Feed its
+// existing decompressor one stream per hashed asset, without a second full copy.
+function watchDownloads(urls){
+ const original=window.fetch;
+ const files=new Map(urls.map((url,i)=>[new URL(url,document.baseURI).href,
+  {size:buildBytes[i],received:0,retrying:false}]));
+ const total=buildBytes.reduce((a,b)=>a+b,0);
+ let nextPaint=0,lastByte=performance.now();
+ const heartbeat=setInterval(()=>paint(true),1000);
+ function paint(force=false){
+  if(failed||live||startingTimer)return;
+  if(!force&&performance.now()<nextPaint)return;
+  nextPaint=performance.now()+120;
+  let bytes=0,retrying=false;
+  for(const f of files.values()){bytes+=f.received;retrying||=f.retrying}
+  if(bytes===total){clearInterval(heartbeat);startPhase();return}
+  meter.value=bytes/total;
+  const amount=(bytes/1e6).toFixed(1)+' / '+(total/1e6).toFixed(1)+' MB';
+  el('status').textContent=t('正在展卷 ','Loading ')+Math.floor(100*meter.value)+'%';
+  resume.hidden=!waiting.size;
+  note.textContent=waiting.size?t('连接中断，请检查网络后继续','Connection lost. Check your network and resume.'):
+   retrying?t('正在重新连接… ','Reconnecting… ')+amount:
+   performance.now()-lastByte>4000?t('等待网络响应… ','Waiting for network… ')+amount:amount;
+ }
+ function stream(url,file){
+  let reader,request,attempt=0,skip=0,timer;
+  function arm(){
+   clearTimeout(timer);
+   timer=setTimeout(()=>request.abort(),12000);
+  }
+  async function connect(){
+   request=new AbortController();
+   arm();
+   const offset=file.received;
+   const res=await original.call(window,url,{
+    signal:request.signal,cache:file.retrying||offset?'reload':'force-cache',
+    headers:offset?{Range:'bytes='+offset+'-'}:{}
+   });
+   const range='bytes '+offset+'-'+(file.size-1)+'/'+file.size;
+   if(!res.body || !(res.status===200 || (res.status===206 && res.headers.get('Content-Range')===range)))
+    throw new Error('Invalid asset response '+res.status);
+   // An intermediary may ignore Range and send the whole immutable file.
+   skip=res.status===200?offset:0;
+   reader=res.body.getReader();
+  }
+  const body=new ReadableStream({
+   async pull(sink){
+    for(;;){
+     try{
+      if(!reader)await connect();
+      arm();
+      const part=await reader.read();
+      clearTimeout(timer);
+      if(part.done)throw new Error('Incomplete asset');
+      let chunk=part.value;
+      if(skip){
+       const discard=Math.min(skip,chunk.length);
+       skip-=discard;chunk=chunk.subarray(discard);
+       if(!chunk.length)continue;
+      }
+      if(file.received+chunk.length>file.size)throw new Error('Unexpected asset size');
+      file.received+=chunk.length;
+      lastByte=performance.now();
+      file.retrying=false;
+      sink.enqueue(chunk);
+      const done=file.received===file.size;
+      if(done){sink.close();reader.releaseLock()}
+      paint(done);
+      return;
+     }catch(reason){
+      clearTimeout(timer);
+      request.abort();reader=null;
+      if(failed)return;
+      console.warn('Game download interrupted',reason);
+      file.retrying=true;
+      if(++attempt<=1&&navigator.onLine!==false){
+       paint(true);
+       await new Promise(resolve=>setTimeout(resolve,900));
+      }else{
+       await new Promise(resolve=>{waiting.add(resolve);paint(true)});
+       attempt=0;
+       paint(true);
+      }
+     }
+    }
+   },
+   cancel(){clearTimeout(timer);if(request)request.abort()}
+  });
+  return new Response(body,{headers:{'Content-Length':String(file.size)}});
+ }
+ // Scope the adapter to this startup and these three URLs only. The browser
+ // caches their content-addressed files. Unity's IndexedDB saves are independent.
+ function fetchAsset(input,options){
+  const url=new URL(input instanceof Request?input.url:input,document.baseURI).href;
+  const file=files.get(url);
+  if(!file || (options&&options.method&&options.method!=='GET'))return original.call(window,input,options);
+  return Promise.resolve(stream(url,file));
+ }
+ window.fetch=fetchAsset;
+ paint(true);
+ return ()=>{
+  clearInterval(heartbeat);
+  if(window.fetch===fetchAsset)window.fetch=original;
+ };
 }
 // Unity 6000.7 can still try to spatialize a missing channel on hit when
 // Web Audio is unavailable. Keep its native no-audio path, including load failures.
@@ -125,24 +263,41 @@ start.onclick=async()=>{
  if(!window.WebAssembly||!document.createElement('canvas').getContext('webgl2')){
   error(t('请使用支持 WebGL 2 的新版 Safari 打开链接','Open this link in a recent Safari with WebGL 2.'));return;
  }
- const progress=p=>{
-  meter.value=p;
-  el('status').textContent=p<.9?t('正在展卷 ','Loading ')+Math.round(100*p)+'%':t('正在入画…','Starting…');
+ const assets={
+  dataUrl:'Build/ae1a6e626fb5170b9920cd396a941e4f.data.unityweb',frameworkUrl:'Build/c72c917dd6f2fa4079b9db4048c43b03.framework.js.unityweb',codeUrl:'Build/084cb1e97ec53564b58687b42087a203.wasm.unityweb'
  };
- progress(0);
+ const tracked=buildBytes.length===3 && buildBytes.every(size=>size>0) && window.ReadableStream && window.AbortController;
+ function progress(p){
+  if(failed||live)return;
+  if(p>=.9){startPhase();return}
+  if(tracked)return;
+  meter.value=p;
+  el('status').textContent=t('正在展卷 ','Loading ')+Math.round(100*p)+'%';
+ }
+ el('status').textContent=t('正在连接…','Connecting…');
  note.textContent=t('首次加载建议使用无线网络','Wi-Fi recommended for the first visit.');
+ let restore;
  try{
-  await loadScript();
+  try{await loadScript()}catch{
+   el('status').textContent=t('正在重新连接…','Reconnecting…');
+   await loadScript();
+  }
+  const audio=audioOptions();
+  if(tracked)restore=watchDownloads([assets.dataUrl,assets.frameworkUrl,assets.codeUrl]);
   await createUnityInstance(canvas,{
-   dataUrl:'Build/ae1a6e626fb5170b9920cd396a941e4f.data.unityweb',frameworkUrl:'Build/c72c917dd6f2fa4079b9db4048c43b03.framework.js.unityweb',codeUrl:'Build/084cb1e97ec53564b58687b42087a203.wasm.unityweb',
+   ...assets,
    streamingAssetsUrl:'StreamingAssets',companyName:'SeveredInk',productName:'Severed Ink Chapter One Web',productVersion:'1.0',
-   autoSyncPersistentDataPath:true,...audioOptions(),
+   autoSyncPersistentDataPath:true,...audio,
+   ...(tracked?{cacheControl:()=> 'no-store'}:{}),
    devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5,1500/Math.max(innerWidth,innerHeight))
   },progress);
-  live=true;cover.hidden=true;canvas.focus();
+  if(!failed){live=true;cover.hidden=true;canvas.focus()}
  }catch(e){
   console.error(e);
   error(t('载入失败，请检查网络并关闭其他标签页后重试','Could not load. Check your connection, close other tabs and retry.'));
+ }finally{
+  clearTimeout(startingTimer);
+  if(restore)restore();
  }
 };
 </script>
