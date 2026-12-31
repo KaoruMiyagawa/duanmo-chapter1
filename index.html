@@ -95,7 +95,7 @@ function error(message){
 function loadScript(){
  return new Promise((resolve,reject)=>{
   const script=document.createElement('script');
-  script.onload=resolve;script.onerror=reject;script.src='Build/842ca672eea7eaff00c4334428cf04f3.loader.js';
+  script.onload=resolve;script.onerror=reject;script.src='Build/0f9ad5e72e5cc630688c8ab6c3fb642d.loader.js';
   document.head.appendChild(script);
  });
 }
@@ -134,7 +134,7 @@ start.onclick=async()=>{
  try{
   await loadScript();
   await createUnityInstance(canvas,{
-   dataUrl:'Build/8eab2c9d5a281ab8cb764ea045a28354.data.unityweb',frameworkUrl:'Build/c72c917dd6f2fa4079b9db4048c43b03.framework.js.unityweb',codeUrl:'Build/95dd3c5c915384b7cc98eed2cf14de7e.wasm.unityweb',
+   dataUrl:'Build/ae1a6e626fb5170b9920cd396a941e4f.data.unityweb',frameworkUrl:'Build/c72c917dd6f2fa4079b9db4048c43b03.framework.js.unityweb',codeUrl:'Build/084cb1e97ec53564b58687b42087a203.wasm.unityweb',
    streamingAssetsUrl:'StreamingAssets',companyName:'SeveredInk',productName:'Severed Ink Chapter One Web',productVersion:'1.0',
    autoSyncPersistentDataPath:true,...audioOptions(),
    devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5,1500/Math.max(innerWidth,innerHeight))
