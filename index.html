@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="theme-color" content="#191916">
+<meta name="robots" content="noindex,nofollow">
+<title>断墨 · 第一章内测 | Severed Ink</title>
+<link rel="icon" href="InkSeal.png">
+<link rel="apple-touch-icon" href="InkSeal.png">
+<style>
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
+body,html{position:fixed;inset:0;margin:0;overflow:hidden;overscroll-behavior:none;background:#191916;color:#302e25;font:16px Georgia,"Songti SC",SimSun,serif;touch-action:none}
+main{position:absolute;inset:env(safe-area-inset-top,0) env(safe-area-inset-right,0) env(safe-area-inset-bottom,0) env(safe-area-inset-left,0)}
+canvas{display:block;width:100%;height:100%;outline:none;touch-action:none}
+[hidden]{display:none!important}
+section{position:absolute;inset:0;overflow:hidden;background:#f2e9d9}
+section:before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#f3ebdc 0%,#f3ebdc 36%,transparent 66%),url(title.jpg) right center/100% 100% no-repeat}
+.panel{position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;width:49%;height:100%;gap:clamp(5px,2vh,20px)}
+h1{margin:0;width:min(78%,49vh);aspect-ratio:1.84;background:url(title.jpg) 1% 0/256% auto no-repeat;filter:brightness(1.3) contrast(1.08);mix-blend-mode:multiply;color:transparent;font-size:0}
+.brand{font-size:clamp(12px,2.9vh,20px);letter-spacing:.24em;margin:-.3em 0 0;padding-left:.24em}
+p{margin:0}#chapter{display:flex;align-items:center;gap:.7em;color:#8e3020;font-size:clamp(13px,3.1vh,22px);letter-spacing:.07em}
+#chapter:after,#chapter:before{content:"";width:2.5em;height:1px;background:#bba793}
+button{border:0;color:inherit;background:none;font:inherit;min-height:44px;cursor:pointer}
+button:focus-visible{outline:2px solid #8c2819;outline-offset:2px}
+#start{color:#fff6e7;background:#932915;min-width:clamp(158px,41vh,258px);font-size:clamp(17px,4vh,26px);letter-spacing:.09em;padding:.52em 1.5em;clip-path:polygon(2% 8%,7% 3%,94% 1%,100% 9%,97% 29%,99% 81%,96% 95%,6% 100%,0 91%,3% 70%,1% 25%)}
+#lang{position:absolute;top:3%;right:4%;border-bottom:1px solid #9c8062;color:#362b22;padding:0 .7em}
+small{display:block;text-align:center;max-width:90%;font:clamp(12px,2.7vh,16px)/1.45 system-ui,sans-serif;color:#51483e}
+#bar{height:44px;width:68%;text-align:center;font-size:15px}
+progress{display:block;accent-color:#962918;width:100%;height:7px;margin:9px auto}
+#rotate{display:none;flex-direction:column;align-items:center;justify-content:center;gap:22px;text-align:center}
+#rotate:before{background-size:auto,auto 100%;opacity:.3}
+#rotate>*{position:relative}
+#rotate svg{color:#932915}
+#rotate h1{width:62vw}
+@media(orientation:portrait){#rotate{display:flex}#cover{visibility:hidden}}
+@media(max-height:350px){.panel{gap:4px}h1{width:42vh}#lang{top:1%}}
+</style>
+</head>
+<body>
+<main>
+<canvas id="game" tabindex="0" aria-label="断墨 / Severed Ink"></canvas>
+<section id="cover">
+<div class="panel">
+<h1>断墨</h1><p class="brand">SEVERED INK</p>
+<p id="chapter"></p>
+<button id="start" type="button">入画</button>
+<div id="bar" hidden><progress id="meter" max="1" value="0"></progress><span id="status" role="status"></span></div>
+<small id="note"></small>
+</div>
+<button id="lang" type="button">English</button>
+</section>
+<section id="rotate">
+<h1>断墨</h1>
+<svg width="58" height="58" viewBox="0 0 60 60" stroke="currentColor" fill="none" stroke-width="2.3" aria-hidden="true"><rect x="10" y="20" width="40" height="22" rx="4"/><path d="M15 28v6M9 15Q23 -2 47 13m-1-8 2 9-9-1M51 46Q37 63 13 48m1 8-2-9 9 1"/></svg>
+<p id="turn"></p></section>
+</main>
+<script>
+'use strict';
+const el=id=>document.getElementById(id);
+const canvas=el('game'),cover=el('cover'),meter=el('meter'),start=el('start'),note=el('note'),lang=el('lang');
+const key='severed-ink.chapter1.web.locale.v1';
+const t=(zh,en)=>window.inkLocale==='zh'?zh:en;
+let loading=false,failed=false,live=false;
+function render(){
+ document.documentElement.lang=t('zh-CN','en');
+ lang.textContent=t('English','简体中文');
+ el('chapter').textContent=t('第一章 · 内测版','Chapter 1 · Beta');
+ el('turn').textContent=t('请将手机横过来','Turn your phone sideways');
+ start.textContent=failed?t('重试','Retry'):t('入画','Play');
+ note.textContent=t('进度保存在此浏览器，请勿使用无痕浏览','Progress saves in this browser. Avoid private mode.');
+}
+window.inkSetLanguage=value=>{
+ window.inkLocale=value;
+ try{localStorage.setItem(key,value)}catch{}
+ render();
+};
+try{window.inkLocale=localStorage.getItem(key)}catch{}
+if(!['en','zh'].includes(window.inkLocale))window.inkLocale=/^zh/i.test(navigator.language)?'zh':'en';
+render();
+lang.onclick=()=>window.inkSetLanguage(t('en','zh'));
+canvas.addEventListener('contextmenu',e=>e.preventDefault());
+const portrait=matchMedia('(orientation: portrait)');
+portrait.addEventListener('change',e=>{
+ if(!live)return;
+ if(e.matches){canvas.blur();window.dispatchEvent(new Event('blur'))}
+ else{canvas.focus();window.dispatchEvent(new Event('focus'))}
+});
+function error(message){
+ loading=false;failed=true;
+ el('bar').hidden=true;start.hidden=false;lang.hidden=true;
+ render();note.textContent=message;
+}
+function loadScript(){
+ return new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  script.onload=resolve;script.onerror=reject;script.src='Build/842ca672eea7eaff00c4334428cf04f3.loader.js';
+  document.head.appendChild(script);
+ });
+}
+start.onclick=async()=>{
+ if(failed){location.reload();return}
+ if(loading)return;
+ loading=true;start.hidden=true;lang.hidden=true;el('bar').hidden=false;
+ if(!window.WebAssembly||!document.createElement('canvas').getContext('webgl2')){
+  error(t('请使用支持 WebGL 2 的新版 Safari 打开链接','Open this link in a recent Safari with WebGL 2.'));return;
+ }
+ const progress=p=>{
+  meter.value=p;
+  el('status').textContent=p<.9?t('正在展卷 ','Loading ')+Math.round(100*p)+'%':t('正在入画…','Starting…');
+ };
+ progress(0);
+ note.textContent=t('首次加载建议使用无线网络','Wi-Fi recommended for the first visit.');
+ try{
+  await loadScript();
+  await createUnityInstance(canvas,{
+   dataUrl:'Build/8eab2c9d5a281ab8cb764ea045a28354.data.unityweb',frameworkUrl:'Build/c72c917dd6f2fa4079b9db4048c43b03.framework.js.unityweb',codeUrl:'Build/95dd3c5c915384b7cc98eed2cf14de7e.wasm.unityweb',
+   streamingAssetsUrl:'StreamingAssets',companyName:'SeveredInk',productName:'Severed Ink Chapter One Web',productVersion:'1.0',
+   autoSyncPersistentDataPath:true,
+   devicePixelRatio:Math.min(window.devicePixelRatio||1,1.5,1500/Math.max(innerWidth,innerHeight))
+  },progress);
+  live=true;cover.hidden=true;canvas.focus();
+ }catch(e){
+  console.error(e);
+  error(t('载入失败，请检查网络并关闭其他标签页后重试','Could not load. Check your connection, close other tabs and retry.'));
+ }
+};
+</script>
+</body>
+</html>
