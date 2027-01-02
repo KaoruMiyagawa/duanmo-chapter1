@@ -91,7 +91,7 @@ portrait.addEventListener('change',e=>{
 });
 // Staging records the compressed sizes in the same order as the three URLs.
 // Local Unity review builds use the default progress callback.
-const buildBytes=[72615980,87355,12638897];
+const buildBytes=[72681025,87393,12658430];
 const resume=el('resume'),waiting=new Set();
 let startingTimer=0;
 function startPhase(){
@@ -120,7 +120,7 @@ function loadScript(){
   const timer=setTimeout(()=>{script.remove();reject(new Error('Loader timed out'))},18000);
   script.onload=()=>{clearTimeout(timer);resolve()};
   script.onerror=()=>{clearTimeout(timer);script.remove();reject(new Error('Loader unavailable'))};
-  script.src='Build/0f9ad5e72e5cc630688c8ab6c3fb642d.loader.js';
+  script.src='Build/77f6b7aeb56159938bb6966464f83807.loader.js';
   document.head.appendChild(script);
  });
 }
@@ -264,7 +264,7 @@ start.onclick=async()=>{
   error(t('请使用支持 WebGL 2 的新版 Safari 打开链接','Open this link in a recent Safari with WebGL 2.'));return;
  }
  const assets={
-  dataUrl:'Build/ae1a6e626fb5170b9920cd396a941e4f.data.unityweb',frameworkUrl:'Build/c72c917dd6f2fa4079b9db4048c43b03.framework.js.unityweb',codeUrl:'Build/084cb1e97ec53564b58687b42087a203.wasm.unityweb'
+  dataUrl:'Build/699245d8bf87fe2a18c40dcaca5b2708.data.unityweb',frameworkUrl:'Build/c408afadc484daaafb8715fa99542b72.framework.js.unityweb',codeUrl:'Build/068df85a0990b585faf516ac7977feec.wasm.unityweb'
  };
  const tracked=buildBytes.length===3 && buildBytes.every(size=>size>0) && window.ReadableStream && window.AbortController;
  function progress(p){
